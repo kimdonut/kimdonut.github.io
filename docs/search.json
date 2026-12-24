@@ -1,0 +1,10 @@
+---
+layout: null
+permalink: /search.json
+---
+[
+{%- assign documents = site.pages | where: "searchable", true -%}
+{%- for doc in documents -%}
+{"title":{{ doc.title | jsonify }},"url":{{ doc.route | jsonify }},"category":{{ doc.category | jsonify }},"body":{{ doc.content | markdownify | strip_html | normalize_whitespace | jsonify }}}{% unless forloop.last %},{% endunless %}
+{%- endfor -%}
+]

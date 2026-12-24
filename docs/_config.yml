@@ -1,0 +1,13 @@
+title: 츠리 가이드북
+description: 디스코드 츠리 봇의 게임과 명령어 사용 가이드
+url: https://bot.dowon.me
+baseurl: ""
+lang: ko
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+  syntax_highlighter: rouge
+  auto_ids: true
+exclude:
+  - README.md

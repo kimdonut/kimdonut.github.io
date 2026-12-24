@@ -1,0 +1,52 @@
+- title: 시작하기
+  links:
+  - title: 홈
+    url: /
+  - title: 패치노트
+    url: /update_note
+  - title: 자주 묻는 질문
+    url: /question
+  - title: 츠리와 함께해요
+    url: /recruit
+- title: 파티 게임
+  commands: true
+  links:
+  - title: 왕게임
+    url: /cmd/kinggame
+  - title: 라이어게임
+    url: /cmd/liargame
+- title: 츠리 키우기
+  commands: true
+  links:
+  - title: 프로필
+    url: /cmd/profile
+  - title: 인벤토리
+    url: /cmd/inventory
+  - title: 닉변
+    url: /cmd/changenick
+  - title: 내설정
+    url: /cmd/mysetting
+  - title: 먹이받기
+    url: /cmd/getmoney
+  - title: 먹이지원
+    url: /cmd/supportmoney
+  - title: 먹이
+    url: /cmd/foodgame
+  - title: 상자
+    url: /cmd/box
+  - title: 선물
+    url: /cmd/givemoney
+  - title: 순위
+    url: /cmd/ranking
+  - title: 상점
+    url: /cmd/shop
+  - title: 토큰상점
+    url: /cmd/token_shop
+- title: 서비스 정보
+  links:
+  - title: 개발자 · 후원
+    url: /developer
+  - title: 이용약관
+    url: /terms
+  - title: 개인정보 처리 방침
+    url: /privacy
