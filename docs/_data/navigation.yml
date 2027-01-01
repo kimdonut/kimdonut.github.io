@@ -18,12 +18,14 @@
 - title: 츠리 키우기
   commands: true
   links:
-  - title: 프로필
-    url: /cmd/profile
-  - title: 인벤토리
-    url: /cmd/inventory
+  - title: 튜토리얼
+    url: /cmd/tutorial
   - title: 닉변
     url: /cmd/changenick
+  - title: 인증
+    url: /cmd/auth
+  - title: 프로필
+    url: /cmd/profile
   - title: 내설정
     url: /cmd/mysetting
   - title: 먹이받기
@@ -32,16 +34,26 @@
     url: /cmd/supportmoney
   - title: 먹이
     url: /cmd/foodgame
-  - title: 상자
-    url: /cmd/box
   - title: 선물
     url: /cmd/givemoney
-  - title: 순위
-    url: /cmd/ranking
+  - title: 인벤토리
+    url: /cmd/inventory
+  - title: 상자
+    url: /cmd/box
   - title: 상점
     url: /cmd/shop
   - title: 토큰상점
     url: /cmd/token_shop
+  - title: 성장
+    url: /cmd/growth
+  - title: 퀘스트
+    url: /cmd/quests
+  - title: 기념관
+    url: /cmd/museum
+  - title: 엠블럼
+    url: /cmd/emblem
+  - title: 순위
+    url: /cmd/ranking
 - title: 서비스 정보
   links:
   - title: 개발자 · 후원

@@ -11,6 +11,7 @@
     path = '/' + path.replace(/^\/+|\/+$/g, '').replace(/^guide\//, '').replace(/\/index\.html$|\.html$|\.md$/i, '');
     if (['/index', '/README', '/readme'].includes(path)) path = '/';
     if (path === '/cmd') path = '/cmd/';
+    if (path === '/cmd/start') path = '/cmd/tutorial';
     if (path === '/notice') path = '/update_note';
     return known.has(path) ? path : null;
   };
@@ -23,10 +24,20 @@
       return;
     }
   }
-  const oldPage = new URLSearchParams(location.search).get('page');
+  const params = new URLSearchParams(location.search);
+  const oldPage = params.get('page');
+  const legacyId = params.get('id');
   if (oldPage !== null) {
     const target = route(oldPage);
-    if (target) { location.replace(target + location.hash); return; }
+    if (target) {
+      const suffix = location.hash || (legacyId ? '#' + encodeURIComponent(legacyId) : '');
+      location.replace(target + suffix);
+      return;
+    }
+  }
+  if (canonical === '/404.html' && route(location.pathname) === '/cmd/') {
+    location.replace('/#commands');
+    return;
   }
   if (canonical === '/404.html') {
     const target = route(location.pathname);
@@ -116,6 +127,36 @@
       link.title = '클릭하여 원본 크기로 보기';
       img.before(link);
       link.append(img);
+
+      const source = img.getAttribute('src');
+      if (!source.endsWith('.gif')) return;
+      const still = source.replace('/img/', '/img/result/').replace(/\.gif$/, '.webp');
+      const toolbar = document.createElement('span');
+      toolbar.className = 'demo-tools';
+      const info = document.createElement('span');
+      info.textContent = '테스트 봇 응답을 재현한 예시';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      const zoom = document.createElement('a');
+      zoom.href = source;
+      zoom.target = '_blank';
+      zoom.rel = 'noopener';
+      zoom.textContent = '크게 보기 ↗';
+      zoom.setAttribute('aria-label', link.getAttribute('aria-label'));
+      toolbar.append(info, toggle, zoom);
+      link.after(toolbar);
+      let motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const showScene = () => {
+        const url = motion ? source : still;
+        if (img.getAttribute('src') !== url) img.src = url;
+        link.href = zoom.href = url;
+        toggle.textContent = motion ? '결과만 보기' : '처음부터 재생';
+      };
+      toggle.addEventListener('click', () => { motion = !motion; showScene(); });
+      img.addEventListener('error', () => {
+        if (!motion) { motion = true; showScene(); toggle.hidden = true; }
+      });
+      showScene();
     });
     $$('table', prose).forEach(table => {
       const wrapper = document.createElement('div');
@@ -123,7 +164,8 @@
       wrapper.tabIndex = 0;
       wrapper.setAttribute('role', 'region');
       wrapper.setAttribute('aria-label', '가로로 스크롤할 수 있는 표');
-      table.before(wrapper); wrapper.append(table);
+      table.before(wrapper);
+      wrapper.append(table);
     });
     $$('blockquote', prose).forEach(quote => {
       const first = $('p > strong', quote);
@@ -138,13 +180,20 @@
       const box = document.createElement('section');
       box.className = 'examples';
       box.setAttribute('aria-label', '명령어 사용 예시');
-      const title = document.createElement('h2'); title.textContent = '명령어 사용 예시'; box.append(title);
+      const title = document.createElement('h2');
+      title.textContent = '명령어 사용 예시';
+      box.append(title);
       lines.forEach(line => {
-        const row = document.createElement('div'); row.className = 'example-row';
-        const code = document.createElement('code'); code.textContent = line; row.append(code);
+        const row = document.createElement('div');
+        row.className = 'example-row';
+        const code = document.createElement('code');
+        code.textContent = line;
+        row.append(code);
         if (line.startsWith('-')) {
           const button = document.createElement('button');
-          button.type = 'button'; button.className = 'copy-button'; button.textContent = '복사';
+          button.type = 'button';
+          button.className = 'copy-button';
+          button.textContent = '복사';
           button.setAttribute('aria-label', line + ' 복사');
           button.addEventListener('click', async () => {
             try { await navigator.clipboard.writeText(line); toast('명령어를 복사했어요.'); }
@@ -157,6 +206,25 @@
       quote.replaceWith(box);
     });
     const headings = $$('h2[id], h3[id]', prose);
+    const slug = text => text.normalize('NFC').toLowerCase().replace(/&?quot;?|&?amp;/g,'')
+      .replace(/[^가-힣a-z0-9\s_-]/g,'').trim().replace(/[\s_-]+/g,'-');
+    const locateSection = () => {
+      let id = location.hash.slice(1);
+      try { id = decodeURIComponent(id); } catch { return; }
+      id = id || new URLSearchParams(location.search).get('id');
+      if (!id) return;
+      const key = slug(id);
+      const section = document.getElementById(id) || (key && headings.find(h =>
+        slug(h.id) === key || slug(h.textContent) === key));
+      if (!section) return;
+      const url = new URL(location.href);
+      url.searchParams.delete('id');
+      url.hash = section.id;
+      if (url.href !== location.href) history.replaceState(null, '', url.href);
+      section.scrollIntoView({block:'start'});
+    };
+    if (legacyId || location.hash) requestAnimationFrame(locateSection);
+    window.addEventListener('hashchange', locateSection);
     if (headings.length) {
       for (const container of [$('.toc'), $('.mobile-toc')]) {
         container.hidden = false;
@@ -175,59 +243,110 @@
     if (index >= 0) {
       const pageNav = $('.page-nav');
       for (const [delta, label] of [[-1, '이전 문서'], [1, '다음 문서']]) {
-        const item = nav[index + delta]; if (!item) continue;
-        const a = document.createElement('a'); a.href = item.getAttribute('href');
+        const item = nav[index + delta];
+        if (!item) continue;
+        const a = document.createElement('a');
+        a.href = item.getAttribute('href');
         if (delta === 1) a.className = 'next';
-        const span = document.createElement('span'); span.textContent = label;
-        const b = document.createElement('b'); b.textContent = item.textContent;
-        a.append(span, b); pageNav.append(a);
+        const span = document.createElement('span');
+        span.textContent = label;
+        const b = document.createElement('b');
+        b.textContent = item.textContent;
+        a.append(span, b);
+        pageNav.append(a);
       }
       pageNav.hidden = !pageNav.children.length;
     }
   }
 
-  const dialog = $('#search-dialog'), field = $('#search-input'), results = $('#search-results'), summary = $('#search-summary');
-  let docs = nav.map(a => ({title:a.textContent, url:a.getAttribute('href'), category:$('h2',a.closest('.nav-group'))?.textContent || '', body:''}));
-  let loaded = false, loading = false, selection = -1;
+  const dialog = $('#search-dialog');
+  const field = $('#search-input');
+  const results = $('#search-results');
+  const summary = $('#search-summary');
+  const indexDocument = ({ title, url, category, body = '' }) => ({
+    title,
+    url,
+    category,
+    body,
+    titleKey: title.toLowerCase(),
+    bodyKey: body.toLowerCase()
+  });
+
+  let docs = nav.map(a => indexDocument({
+    title: a.textContent,
+    url: a.getAttribute('href'),
+    category: a.closest('.nav-group').getAttribute('aria-label') || ''
+  }));
+  let loaded = false;
+  let loading = false;
+  let selection = -1;
+
   const renderSearch = () => {
-    const q = field.value.trim().normalize('NFC').toLowerCase();
-    const matches = docs.map(d => {
-      const title = d.title.toLowerCase(), body = (d.body || '').toLowerCase();
-      return { d, rank: !q ? 1 : title === q ? 5 : title.includes(q) ? 3 : body.includes(q) ? 1 : 0 };
-    }).filter(v => v.rank).sort((a,b) => b.rank - a.rank).slice(0, 40);
-    results.replaceChildren();
+    const q = field.value.trim().normalize('NFC').toLowerCase().replace(/^[-/](?=\S)/, '');
+    const matches = [];
+    for (const doc of docs) {
+      const rank = !q ? 1 : doc.titleKey === q ? 5 : doc.titleKey.includes(q) ? 3 : 1;
+      const index = q ? doc.bodyKey.indexOf(q) : -1;
+      if (!q || rank > 1 || index >= 0) matches.push({ doc, rank, index });
+    }
+    matches.sort((a, b) => b.rank - a.rank);
+    const fragment = document.createDocumentFragment();
     selection = -1;
-    summary.textContent = loading ? '문서를 불러오는 중…' : matches.length ? matches.length + '개 문서' : '검색 결과가 없습니다.';
-    for (const {d} of matches) {
-      const a = document.createElement('a'); a.className = 'search-result'; a.href = d.url;
-      const title = document.createElement('strong'); title.textContent = d.title;
-      const small = document.createElement('small'); small.textContent = d.category || '가이드북';
+    summary.textContent = loading ? '문서를 불러오는 중…' :
+      matches.length ? matches.length + '개 문서' : '검색 결과가 없습니다.';
+
+    for (const { doc, index } of matches.slice(0, 40)) {
+      const a = document.createElement('a');
+      a.className = 'search-result';
+      a.href = doc.url;
+      const title = document.createElement('strong');
+      title.textContent = doc.title;
+      const small = document.createElement('small');
+      small.textContent = doc.category || '가이드북';
       a.append(title, small);
-      if (q && d.body) {
+      if (q && doc.body) {
         const p = document.createElement('p');
-        const index = d.body.toLowerCase().indexOf(q), start = Math.max(0, index - 25);
-        p.textContent = (start ? '…' : '') + d.body.slice(start,start+100); a.append(p);
+        const start = Math.max(0, index - 25);
+        p.textContent = (start ? '…' : '') + doc.body.slice(start, start + 100);
+        a.append(p);
       }
-      results.append(a);
+      fragment.append(a);
+    }
+    results.replaceChildren(fragment);
+  };
+
+  const loadSearch = async () => {
+    if (loaded || loading) return renderSearch();
+    loading = true;
+    renderSearch();
+    try {
+      const response = await fetch('/search.json', { cache: 'no-cache' });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!Array.isArray(data)) return;
+      const pages = data.filter(d =>
+        typeof d?.title === 'string' && typeof d.body === 'string' && known.has(d.url)
+      );
+      if (!pages.length) return;
+      docs = [
+        indexDocument({ title: '홈', url: '/', category: '시작하기' }),
+        ...pages.map(indexDocument)
+      ];
+      loaded = true;
+    } catch {
+      loaded = false;
+    } finally {
+      loading = false;
+      renderSearch();
     }
   };
-  const loadSearch = async () => {
-    if (loaded || loading) return;
-    loading = true; renderSearch();
-    try {
-      const response = await fetch('/search.json', {cache:'no-cache'});
-      if (!response.ok) throw new Error('search');
-      const data = await response.json();
-      if (!Array.isArray(data)) throw new Error('search');
-      docs = [{title:'홈',url:'/',category:'시작하기',body:''}, ...data.filter(d => typeof d.title === 'string' && typeof d.url === 'string' && known.has(d.url))];
-      loaded = true;
-    } catch {}
-    finally { loading = false; renderSearch(); }
-  };
+
   const openSearch = () => {
     if (open) setMenu(false, false);
     if (!dialog.open) dialog.showModal();
-    field.focus(); field.select(); renderSearch(); loadSearch();
+    field.focus();
+    field.select();
+    loadSearch();
   };
   $('#search-open').addEventListener('click', openSearch);
   $('#search-close').addEventListener('click', () => dialog.close());
@@ -237,11 +356,13 @@
     const items = $$('.search-result', results);
     if (!items.length) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault(); selection = (selection + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      e.preventDefault();
+      selection = (selection + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
       items.forEach((a,i) => a.classList.toggle('selected', i === selection));
       items[selection].scrollIntoView({block:'nearest'});
     } else if (e.key === 'Enter') {
-      e.preventDefault(); items[Math.max(0,selection)].click();
+      e.preventDefault();
+      items[Math.max(0,selection)].click();
     }
   });
   document.addEventListener('keydown', e => {
